@@ -27,6 +27,8 @@ function customiseItem(navId: string): ReactNode {
 
 const logger = new Logger("MenuCustomisation");
 let trayRunning = false;
+/** Counts starts, so the loop of an earlier start ends instead of running next to the new one. */
+let trayRun = 0;
 
 function nativeUtils() {
     if (IS_WEB || !isPluginEnabled(PATTERNS.nativeUtils)) return undefined;
@@ -35,8 +37,9 @@ function nativeUtils() {
 }
 
 async function trayLoop() {
+    const run = ++trayRun;
     let registered = false;
-    while (trayRunning) {
+    while (trayRunning && run === trayRun) {
         const native = nativeUtils();
         if (!native) {
             registered = false;
@@ -46,7 +49,7 @@ async function trayLoop() {
         try {
             if (!registered) registered = await native.setTrayItems(PATTERNS.trayOwner, [{ ...PATTERNS.trayItem, type: "normal" }]) === true;
             const id = await native.waitTrayClick(PATTERNS.trayOwner);
-            if (trayRunning && id === PATTERNS.trayItem.id) {
+            if (trayRunning && run === trayRun && id === PATTERNS.trayItem.id) {
                 VesktopNative?.win?.focus?.();
                 openEditor(PATTERNS.trayNavId);
             }
@@ -87,7 +90,7 @@ export default definePlugin({
         const { layouts } = settings.plain;
         if (layouts && Object.values(layouts).some(l => "renames" in l))
             settings.store.layouts = lodash.cloneDeep(lodash.mapValues(layouts, normaliseLayout));
-        loadRecording();
+        loadRecording().catch(e => logger.error("Loading the seen menus failed.", e));
         trayRunning = true;
         trayLoop();
         startTraySync(() => {

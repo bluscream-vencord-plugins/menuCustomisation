@@ -24,6 +24,8 @@ type TrayNode =
 
 let running = false;
 let lastSent = "";
+/** Counts starts, so the loop of an earlier start ends instead of running next to the new one. */
+let loopRun = 0;
 let readLayout: () => MenuLayout | undefined = () => undefined;
 
 export function trayHelpers() {
@@ -90,7 +92,8 @@ export async function syncTray() {
 }
 
 async function loop() {
-    while (running) {
+    const run = ++loopRun;
+    while (running && run === loopRun) {
         try {
             await syncTray();
         } catch (e) {
