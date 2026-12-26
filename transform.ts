@@ -405,7 +405,8 @@ const saveRecording = proxyLazy(() => lodash.debounce(() => {
 export async function loadRecording() {
     const stored = await DataStore.get<Record<string, RecordedNode[]>>(PATTERNS.recordingKey) ?? {};
     const migrated = lodash.mapValues(stored, capped);
-    recorded = { ...migrated, ...recorded };
+    // Menus opened before the store answered keep what was stored for them, instead of replacing it.
+    recorded = { ...migrated, ...lodash.mapValues(recorded, (fresh, navId) => merge(fresh, migrated[navId])) };
     if (!lodash.isEqual(migrated, stored)) saveRecording();
     notify();
 }
